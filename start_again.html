@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Start Again — Sahraysvf</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #faf6f1;
+      overflow: hidden;
+      cursor: none;
+    }
+
+    canvas {
+      display: block;
+      position: fixed;
+      top: 0; left: 0;
+    }
+
+    #cursor {
+      position: fixed;
+      width: 8px; height: 8px;
+      border: 1px solid rgba(210, 60, 150, 0.6);
+      border-radius: 50%;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      z-index: 9999;
+      transition: width 0.2s ease, height 0.2s ease;
+    }
+    #cursor-dot {
+      position: fixed;
+      width: 3px; height: 3px;
+      background: rgba(210, 60, 150, 0.8);
+      border-radius: 50%;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      z-index: 9999;
+    }
+
+    #poem {
+      position: fixed;
+      bottom: 52px;
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      z-index: 100;
+      pointer-events: none;
+      width: 90%;
+      max-width: 620px;
+      animation: poemFade 2s ease 0.8s both;
+    }
+
+    @keyframes poemFade {
+      from { opacity: 0; transform: translateX(-50%) translateY(12px); }
+      to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+    }
+
+    #poem p {
+      font-family: 'Cormorant Garamond', serif;
+      color: rgba(35, 25, 45, 0.5);
+      font-size: clamp(14px, 1.8vw, 17px);
+      font-weight: 300;
+      line-height: 2;
+      letter-spacing: 0.02em;
+    }
+
+    #poem .pink {
+      color: rgba(210, 55, 145, 0.85);
+      font-style: italic;
+    }
+
+    #poem .author {
+      margin-top: 18px;
+      display: block;
+      font-family: 'Cormorant Garamond', serif;
+      font-style: italic;
+      font-size: clamp(11px, 1.3vw, 13px);
+      letter-spacing: 0.25em;
+      color: rgba(210, 55, 145, 0.35);
+    }
+
+    #hint {
+      position: fixed;
+      top: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: 'Cormorant Garamond', serif;
+      font-style: italic;
+      font-size: 11px;
+      letter-spacing: 0.3em;
+      color: rgba(35, 25, 45, 0.2);
+      z-index: 100;
+      pointer-events: none;
+      animation: fadeHint 7s ease forwards;
+    }
+
+    @keyframes fadeHint {
+      0%   { opacity: 0; }
+      20%  { opacity: 1; }
+      75%  { opacity: 1; }
+      100% { opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="cursor"></div>
+<div id="cursor-dot"></div>
+<div id="hint">drag to turn · click to begin again</div>
+
+<div id="poem">
+  <p>
+    How <span class="pink">beautiful</span> is it that we can
+    <span class="pink">wake up</span> each day<br>
+    and have the chance to <span class="pink">start again</span>
+  </p>
+  <span class="author">— Sahraysvf</span>
+</div>
+
+<script>
+// ── SCENE ─────────────────────────────────────────────────
+const scene  = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+camera.position.set(0, 0, 5.5);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setClearColor(0xfaf6f1, 1);
+document.body.appendChild(renderer.domElement);
+
+// ── TORUS GROUP ───────────────────────────────────────────
+const group = new THREE.Group();
+scene.add(group);
+
+// Main wireframe torus — dark fine mesh
+const torusGeo = new THREE.TorusGeometry(1.4, 0.42, 30, 90);
+const torusMat = new THREE.MeshBasicMaterial({
+  color: 0x1a1025,
+  wireframe: true,
+  transparent: true,
+  opacity: 0.18,
+});
+const torus = new THREE.Mesh(torusGeo, torusMat);
+group.add(torus);
+
+// Pink wireframe torus — coarser, counter-rotates
+const torusGeo2 = new THREE.TorusGeometry(1.4, 0.44, 14, 80);
+const torusMat2 = new THREE.MeshBasicMaterial({
+  color: 0xd23790,
+  wireframe: true,
+  transparent: true,
+  opacity: 0.22,
+});
+const torus2 = new THREE.Mesh(torusGeo2, torusMat2);
+group.add(torus2);
+
+// Inner torus — tilted, glows pink
+const torusGeo3 = new THREE.TorusGeometry(1.0, 0.18, 16, 60);
+const torusMat3 = new THREE.MeshBasicMaterial({
+  color: 0xe060a8,
+  wireframe: true,
+  transparent: true,
+  opacity: 0.3,
+});
+const torus3 = new THREE.Mesh(torusGeo3, torusMat3);
+torus3.rotation.x = Math.PI / 3;
+group.add(torus3);
+
+// Outer halo — thin solid ring
+const torusGeo4 = new THREE.TorusGeometry(1.85, 0.012, 4, 120);
+const torusMat4 = new THREE.MeshBasicMaterial({
+  color: 0xd23790,
+  transparent: true,
+  opacity: 0.35,
+});
+const torus4 = new THREE.Mesh(torusGeo4, torusMat4);
+group.add(torus4);
+
+// Second halo at angle
+const torusGeo5 = new THREE.TorusGeometry(1.95, 0.008, 4, 120);
+const torusMat5 = new THREE.MeshBasicMaterial({
+  color: 0xc03060,
+  transparent: true,
+  opacity: 0.2,
+});
+const torus5 = new THREE.Mesh(torusGeo5, torusMat5);
+torus5.rotation.y = Math.PI / 5;
+group.add(torus5);
+
+// Orbiting dots
+const dotCount = 60;
+const dotGeo   = new THREE.BufferGeometry();
+const dotPos   = [];
+for (let i = 0; i < dotCount; i++) {
+  const angle = (i / dotCount) * Math.PI * 2;
+  const R = 1.4 + (Math.random() - 0.5) * 0.6;
+  dotPos.push(
+    Math.cos(angle) * R,
+    (Math.random() - 0.5) * 0.8,
+    Math.sin(angle) * R
+  );
+}
+dotGeo.setAttribute('position', new THREE.Float32BufferAttribute(dotPos, 3));
+const dotMat = new THREE.PointsMaterial({
+  color: 0xd23790,
+  size: 0.028,
+  transparent: true,
+  opacity: 0.55,
+});
+const dots = new THREE.Points(dotGeo, dotMat);
+group.add(dots);
+
+// ── DRAG CONTROL ──────────────────────────────────────────
+let isDragging = false;
+let prevX = 0, prevY = 0;
+let velX  = 0, velY  = 0;
+let targetRotX = -0.3, targetRotY = 0;
+
+const cursorEl    = document.getElementById('cursor');
+const cursorDotEl = document.getElementById('cursor-dot');
+
+document.addEventListener('mousemove', (e) => {
+  cursorEl.style.left    = e.clientX + 'px';
+  cursorEl.style.top     = e.clientY + 'px';
+  cursorDotEl.style.left = e.clientX + 'px';
+  cursorDotEl.style.top  = e.clientY + 'px';
+
+  if (isDragging) {
+    velX = (e.clientY - prevY) * 0.012;
+    velY = (e.clientX - prevX) * 0.012;
+    targetRotX += velX;
+    targetRotY += velY;
+    prevX = e.clientX;
+    prevY = e.clientY;
+  }
+});
+
+document.addEventListener('mousedown', (e) => {
+  isDragging = true;
+  prevX = e.clientX;
+  prevY = e.clientY;
+  cursorEl.style.width  = '20px';
+  cursorEl.style.height = '20px';
+});
+
+document.addEventListener('mouseup', () => {
+  isDragging = false;
+  cursorEl.style.width  = '8px';
+  cursorEl.style.height = '8px';
+});
+
+// Touch
+document.addEventListener('touchmove', (e) => {
+  if (e.touches.length === 1) {
+    const t = e.touches[0];
+    velX = (t.clientY - prevY) * 0.012;
+    velY = (t.clientX - prevX) * 0.012;
+    targetRotX += velX;
+    targetRotY += velY;
+    prevX = t.clientX;
+    prevY = t.clientY;
+  }
+}, { passive: true });
+
+document.addEventListener('touchstart', (e) => {
+  prevX = e.touches[0].clientX;
+  prevY = e.touches[0].clientY;
+}, { passive: true });
+
+// ── CLICK PULSE ───────────────────────────────────────────
+let pulseT  = 0;
+let pulsing = false;
+
+document.addEventListener('click', () => {
+  pulseT  = 0;
+  pulsing = true;
+});
+
+// ── ANIMATE ───────────────────────────────────────────────
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+
+  // Idle drift
+  if (!isDragging) {
+    velX *= 0.96;
+    velY *= 0.96;
+    targetRotX += velX;
+    targetRotY += velY;
+    targetRotY += 0.004;
+    targetRotX += Math.sin(t * 0.2) * 0.0008;
+  }
+
+  // Smooth lerp to target
+  group.rotation.x += (targetRotX - group.rotation.x) * 0.06;
+  group.rotation.y += (targetRotY - group.rotation.y) * 0.06;
+
+  // Individual rotations
+  torus2.rotation.z = t * 0.15;
+  torus3.rotation.y = t * 0.22;
+  torus3.rotation.z = t * -0.1;
+  torus4.rotation.z = t * -0.08;
+  torus5.rotation.x = t * 0.06;
+  dots.rotation.y   = t * 0.12;
+
+  // Gentle breathing
+  const breathe = 1 + Math.sin(t * 0.7) * 0.025;
+  group.scale.set(breathe, breathe, breathe);
+
+  // Pulse on click
+  if (pulsing) {
+    pulseT += 0.055;
+    const ps = 1 + Math.sin(pulseT * Math.PI) * 0.2;
+    group.scale.set(ps * breathe, ps * breathe, ps * breathe);
+    torusMat2.opacity = 0.22 + Math.sin(pulseT * Math.PI) * 0.35;
+    torusMat3.opacity = 0.3  + Math.sin(pulseT * Math.PI) * 0.4;
+    dotMat.opacity    = 0.55 + Math.sin(pulseT * Math.PI) * 0.4;
+    if (pulseT >= 1) {
+      pulsing           = false;
+      torusMat2.opacity = 0.22;
+      torusMat3.opacity = 0.3;
+      dotMat.opacity    = 0.55;
+    }
+  }
+
+  // Subtle opacity breathing
+  torusMat.opacity = 0.15 + Math.sin(t * 0.4) * 0.04;
+  dotMat.opacity   = pulsing ? dotMat.opacity : 0.4 + Math.sin(t * 0.6 + 1) * 0.15;
+
+  renderer.render(scene, camera);
+}
+
+animate();
+
+// ── RESIZE ────────────────────────────────────────────────
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
